@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="vnc_desktop_env_entries">
+        <item>XFCE</item>
+        <item>LXDE</item>
+        <item>MATE</item>
+    </string-array>
+    <string-array name="vnc_desktop_env_values">
+        <item>xfce4</item>
+        <item>lxde</item>
+        <item>mate</item>
+    </string-array>
+</resources>

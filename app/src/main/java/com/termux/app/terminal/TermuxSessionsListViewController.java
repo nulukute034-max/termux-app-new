@@ -13,6 +13,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
+import android.widget.Filter;
+import android.widget.Filterable;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -26,17 +28,22 @@ import com.termux.shared.theme.ThemeUtils;
 import com.termux.terminal.TerminalSession;
 
 import java.util.List;
+import java.util.ArrayList;
 
-public class TermuxSessionsListViewController extends ArrayAdapter<TermuxSession> implements AdapterView.OnItemClickListener, AdapterView.OnItemLongClickListener {
+public class TermuxSessionsListViewController extends ArrayAdapter<TermuxSession> implements AdapterView.OnItemClickListener, AdapterView.OnItemLongClickListener, Filterable {
 
     final TermuxActivity mActivity;
 
     final StyleSpan boldSpan = new StyleSpan(Typeface.BOLD);
     final StyleSpan italicSpan = new StyleSpan(Typeface.ITALIC);
 
+    private final List<TermuxSession> mSourceSessions;
+    private String mQuery = "";
+
     public TermuxSessionsListViewController(TermuxActivity activity, List<TermuxSession> sessionList) {
         super(activity.getApplicationContext(), R.layout.item_terminal_sessions_list, sessionList);
         this.mActivity = activity;
+        this.mSourceSessions = sessionList;
     }
 
     @SuppressLint("SetTextI18n")
@@ -104,6 +111,50 @@ public class TermuxSessionsListViewController extends ArrayAdapter<TermuxSession
         final TermuxSession selectedSession = getItem(position);
         mActivity.getTermuxTerminalSessionClient().renameSession(selectedSession.getTerminalSession());
         return true;
+    }
+
+    public void filterSessions(String query) {
+        mQuery = query == null ? "" : query.trim();
+        getFilter().filter(mQuery);
+    }
+
+    public void refreshSessions() {
+        getFilter().filter(mQuery);
+    }
+
+    @Override
+    public Filter getFilter() {
+        return new Filter() {
+            @Override
+            protected FilterResults performFiltering(CharSequence constraint) {
+                String q = constraint == null ? "" : constraint.toString().trim().toLowerCase();
+                List<TermuxSession> results = new ArrayList<>();
+                for (TermuxSession session : mSourceSessions) {
+                    TerminalSession terminalSession = session.getTerminalSession();
+                    if (terminalSession == null) continue;
+                    String name = terminalSession.mSessionName == null ? "" : terminalSession.mSessionName;
+                    String title = terminalSession.getTitle() == null ? "" : terminalSession.getTitle();
+                    String combined = (name + " " + title).toLowerCase();
+                    if (q.isEmpty() || combined.contains(q)) {
+                        results.add(session);
+                    }
+                }
+                FilterResults filterResults = new FilterResults();
+                filterResults.values = results;
+                filterResults.count = results.size();
+                return filterResults;
+            }
+
+            @Override
+            protected void publishResults(CharSequence constraint, FilterResults results) {
+                clear();
+                if (results != null && results.values instanceof List) {
+                    //noinspection unchecked
+                    addAll((List<TermuxSession>) results.values);
+                }
+                notifyDataSetChanged();
+            }
+        };
     }
 
 }

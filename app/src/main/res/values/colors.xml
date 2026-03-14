@@ -1,3 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="terminal_foreground">#CCCCCC</color>
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+    <color name="red_400">#EF5350</color>
+    <color name="grey_500">#9E9E9E</color>
 </resources>

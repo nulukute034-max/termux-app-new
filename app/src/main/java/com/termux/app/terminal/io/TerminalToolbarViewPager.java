@@ -28,7 +28,7 @@ public class TerminalToolbarViewPager {
 
         @Override
         public int getCount() {
-            return 2;
+            return 3;
         }
 
         @Override
@@ -55,7 +55,7 @@ public class TerminalToolbarViewPager {
                     FullScreenWorkAround.apply(mActivity);
                 }
 
-            } else {
+            } else if (position == 1) {
                 layout = inflater.inflate(R.layout.view_terminal_toolbar_text_input, collection, false);
                 final EditText editText = layout.findViewById(R.id.terminal_toolbar_text_input);
 
@@ -78,6 +78,24 @@ public class TerminalToolbarViewPager {
                     }
                     return true;
                 });
+            } else {
+                layout = inflater.inflate(R.layout.view_terminal_toolbar_quick_actions, collection, false);
+                layout.findViewById(R.id.quick_cmd_update).setOnClickListener(v ->
+                    mActivity.runCommandInNewSession("pkg update -y", "pkg update"));
+                layout.findViewById(R.id.quick_cmd_upgrade).setOnClickListener(v ->
+                    mActivity.runCommandInNewSession("pkg upgrade -y", "pkg upgrade"));
+                layout.findViewById(R.id.quick_cmd_clear).setOnClickListener(v -> {
+                    TerminalSession session = mActivity.getCurrentSession();
+                    if (session != null && session.isRunning()) {
+                        session.write("clear\n");
+                    }
+                });
+                layout.findViewById(R.id.quick_cmd_gui_start).setOnClickListener(v ->
+                    mActivity.runCommandInNewSession(com.termux.app.vnc.TermuxVncCommands.buildStartGuiCommand(mActivity),
+                        mActivity.getString(R.string.vnc_start_gui_title)));
+                layout.findViewById(R.id.quick_cmd_gui_stop).setOnClickListener(v ->
+                    mActivity.runCommandInNewSession(com.termux.app.vnc.TermuxVncCommands.buildStopGuiCommand(mActivity),
+                        mActivity.getString(R.string.vnc_stop_gui_title)));
             }
             collection.addView(layout);
             return layout;

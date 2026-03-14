@@ -12,6 +12,7 @@ import android.content.ServiceConnection;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.IBinder;
+import android.text.TextUtils;
 import android.view.ContextMenu;
 import android.view.ContextMenu.ContextMenuInfo;
 import android.view.Gravity;
@@ -25,6 +26,11 @@ import android.widget.ImageButton;
 import android.widget.ListView;
 import android.widget.RelativeLayout;
 import android.widget.Toast;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 
 import com.termux.R;
 import com.termux.app.api.file.FileReceiverActivity;
@@ -58,6 +64,10 @@ import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TerminalSessionClient;
 import com.termux.view.TerminalView;
 import com.termux.view.TerminalViewClient;
+import com.termux.app.vnc.TermuxVncPreferences;
+import com.termux.app.vnc.TermuxVncCommands;
+import com.termux.app.util.TermuxCommandRunner;
+import com.termux.app.activities.SettingsActivity;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -66,6 +76,8 @@ import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.viewpager.widget.ViewPager;
 
 import java.util.Arrays;
+
+import com.google.android.material.tabs.TabLayout;
 
 /**
  * A terminal emulator activity.
@@ -175,6 +187,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private float mTerminalToolbarDefaultHeight;
 
+    TabLayout mMainTabLayout;
+    View mTerminalContainerView;
+    View mVncContainerView;
+    View mSessionsContainerView;
+    View mSettingsContainerView;
+    WebView mVncWebView;
+    EditText mVncUrlInput;
+
 
     private static final int CONTEXT_MENU_SELECT_URL_ID = 0;
     private static final int CONTEXT_MENU_SHARE_TRANSCRIPT_ID = 1;
@@ -191,6 +211,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private static final String ARG_TERMINAL_TOOLBAR_TEXT_INPUT = "terminal_toolbar_text_input";
     private static final String ARG_ACTIVITY_RECREATED = "activity_recreated";
+    private static final String ARG_MAIN_TAB_INDEX = "main_tab_index";
+    private static final String ARG_VNC_URL = "vnc_url";
+    public static final String EXTRA_OPEN_VNC_TAB = "open_vnc_tab";
 
     private static final String LOG_TAG = "TermuxActivity";
 
@@ -244,6 +267,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         setTermuxTerminalViewAndClients();
 
         setTerminalToolbarView(savedInstanceState);
+
+        setMainTabs(savedInstanceState);
+
+        maybeOpenVncTabFromIntent(getIntent());
+        maybeAutoStartGui();
 
         setSettingsButtonView();
 
@@ -371,7 +399,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         super.onSaveInstanceState(savedInstanceState);
         saveTerminalToolbarTextInput(savedInstanceState);
+        if (mMainTabLayout != null) {
+            savedInstanceState.putInt(ARG_MAIN_TAB_INDEX, mMainTabLayout.getSelectedTabPosition());
+        }
+        if (mVncUrlInput != null) {
+            savedInstanceState.putString(ARG_VNC_URL, mVncUrlInput.getText().toString());
+        }
         savedInstanceState.putBoolean(ARG_ACTIVITY_RECREATED, true);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        maybeOpenVncTabFromIntent(intent);
     }
 
 
@@ -498,11 +539,66 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private void setTermuxSessionsListView() {
-        ListView termuxSessionsListView = findViewById(R.id.terminal_sessions_list);
+        ListView drawerSessionsListView = findViewById(R.id.terminal_sessions_list);
+        ListView tabSessionsListView = findViewById(R.id.terminal_sessions_list_tab);
         mTermuxSessionListViewController = new TermuxSessionsListViewController(this, mTermuxService.getTermuxSessions());
-        termuxSessionsListView.setAdapter(mTermuxSessionListViewController);
-        termuxSessionsListView.setOnItemClickListener(mTermuxSessionListViewController);
-        termuxSessionsListView.setOnItemLongClickListener(mTermuxSessionListViewController);
+
+        if (drawerSessionsListView != null) {
+            drawerSessionsListView.setAdapter(mTermuxSessionListViewController);
+            drawerSessionsListView.setOnItemClickListener(mTermuxSessionListViewController);
+            drawerSessionsListView.setOnItemLongClickListener(mTermuxSessionListViewController);
+        }
+
+        if (tabSessionsListView != null) {
+            tabSessionsListView.setAdapter(mTermuxSessionListViewController);
+            tabSessionsListView.setOnItemClickListener(mTermuxSessionListViewController);
+            tabSessionsListView.setOnItemLongClickListener(mTermuxSessionListViewController);
+        }
+
+        EditText searchInput = findViewById(R.id.terminal_sessions_search_input);
+        if (searchInput != null) {
+            searchInput.addTextChangedListener(new TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+                }
+
+                @Override
+                public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    if (mTermuxSessionListViewController != null) {
+                        mTermuxSessionListViewController.filterSessions(s.toString());
+                    }
+                }
+
+                @Override
+                public void afterTextChanged(Editable s) {
+                }
+            });
+        }
+
+        View newSessionButton = findViewById(R.id.terminal_sessions_new_button);
+        if (newSessionButton != null) {
+            newSessionButton.setOnClickListener(v -> mTermuxTerminalSessionActivityClient.addNewSession(false, null));
+        }
+
+        View renameSessionButton = findViewById(R.id.terminal_sessions_rename_button);
+        if (renameSessionButton != null) {
+            renameSessionButton.setOnClickListener(v -> {
+                TerminalSession session = getCurrentSession();
+                if (session != null) {
+                    mTermuxTerminalSessionActivityClient.renameSession(session);
+                }
+            });
+        }
+
+        View killSessionButton = findViewById(R.id.terminal_sessions_kill_button);
+        if (killSessionButton != null) {
+            killSessionButton.setOnClickListener(v -> {
+                TerminalSession session = getCurrentSession();
+                if (session != null) {
+                    showKillSessionDialog(session);
+                }
+            });
+        }
     }
 
 
@@ -525,6 +621,200 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         terminalToolbarViewPager.setAdapter(new TerminalToolbarViewPager.PageAdapter(this, savedTextInput));
         terminalToolbarViewPager.addOnPageChangeListener(new TerminalToolbarViewPager.OnPageChangeListener(this, terminalToolbarViewPager));
+    }
+
+    private void setMainTabs(@Nullable Bundle savedInstanceState) {
+        mMainTabLayout = findViewById(R.id.main_tab_layout);
+        mTerminalContainerView = findViewById(R.id.terminal_view);
+        mVncContainerView = findViewById(R.id.vnc_container);
+        mSessionsContainerView = findViewById(R.id.sessions_container);
+        mSettingsContainerView = findViewById(R.id.settings_container);
+
+        if (mMainTabLayout == null || mTerminalContainerView == null || mVncContainerView == null || mSessionsContainerView == null || mSettingsContainerView == null) return;
+
+        mMainTabLayout.removeAllTabs();
+        mMainTabLayout.addTab(mMainTabLayout.newTab().setText(R.string.tab_terminal));
+        mMainTabLayout.addTab(mMainTabLayout.newTab().setText(R.string.tab_vnc));
+        mMainTabLayout.addTab(mMainTabLayout.newTab().setText(R.string.tab_settings));
+        mMainTabLayout.addTab(mMainTabLayout.newTab().setText(R.string.tab_sessions));
+
+        setupVncView(savedInstanceState);
+        setupSettingsView();
+
+        int selectedIndex = 0;
+        if (savedInstanceState != null) {
+            selectedIndex = savedInstanceState.getInt(ARG_MAIN_TAB_INDEX, 0);
+        }
+        updateMainTabSelection(selectedIndex);
+        mMainTabLayout.selectTab(mMainTabLayout.getTabAt(selectedIndex));
+
+        mMainTabLayout.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
+            @Override
+            public void onTabSelected(TabLayout.Tab tab) {
+                updateMainTabSelection(tab.getPosition());
+            }
+
+            @Override
+            public void onTabUnselected(TabLayout.Tab tab) {
+            }
+
+            @Override
+            public void onTabReselected(TabLayout.Tab tab) {
+                updateMainTabSelection(tab.getPosition());
+            }
+        });
+    }
+
+    private void maybeOpenVncTabFromIntent(@Nullable Intent intent) {
+        if (intent == null || mMainTabLayout == null) return;
+        if (intent.getBooleanExtra(EXTRA_OPEN_VNC_TAB, false)) {
+            TabLayout.Tab tab = mMainTabLayout.getTabAt(1);
+            if (tab != null) {
+                mMainTabLayout.selectTab(tab);
+            }
+        }
+    }
+
+    private void maybeAutoStartGui() {
+        if (TermuxVncPreferences.isAutoStartGui(this)) {
+            runCommandInNewSession(TermuxVncCommands.buildStartGuiCommand(this), getString(R.string.vnc_start_gui_title));
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private void setupVncView(@Nullable Bundle savedInstanceState) {
+        mVncUrlInput = findViewById(R.id.vnc_url_input);
+        mVncWebView = findViewById(R.id.vnc_webview);
+        View connectButton = findViewById(R.id.vnc_connect_button);
+        View installButton = findViewById(R.id.vnc_install_button);
+        View startButton = findViewById(R.id.vnc_start_button);
+        View stopButton = findViewById(R.id.vnc_stop_button);
+        View statusButton = findViewById(R.id.vnc_status_button);
+        View openSettingsButton = findViewById(R.id.vnc_open_settings_button);
+
+        if (mVncWebView != null) {
+            WebSettings settings = mVncWebView.getSettings();
+            settings.setJavaScriptEnabled(true);
+            settings.setDomStorageEnabled(true);
+            settings.setAllowFileAccess(true);
+            settings.setAllowContentAccess(true);
+            mVncWebView.setWebViewClient(new WebViewClient());
+        }
+
+        if (mVncUrlInput != null) {
+            String defaultUrl = TermuxVncPreferences.getVncUrl(this);
+            String savedUrl = savedInstanceState != null ? savedInstanceState.getString(ARG_VNC_URL) : null;
+            mVncUrlInput.setText(savedUrl != null ? savedUrl : defaultUrl);
+            mVncUrlInput.setOnEditorActionListener((v, actionId, event) -> {
+                loadVncUrl();
+                return true;
+            });
+        }
+
+        if (connectButton != null) {
+            connectButton.setOnClickListener(v -> loadVncUrl());
+        }
+
+        if (installButton != null) {
+            installButton.setOnClickListener(v -> TermuxCommandRunner.runInNewSession(
+                this, TermuxVncCommands.buildInstallCommand(this), getString(R.string.vnc_install_desktop_title)));
+        }
+
+        if (startButton != null) {
+            startButton.setOnClickListener(v -> TermuxCommandRunner.runInNewSession(
+                this, TermuxVncCommands.buildStartGuiCommand(this), getString(R.string.vnc_start_gui_title)));
+        }
+
+        if (stopButton != null) {
+            stopButton.setOnClickListener(v -> TermuxCommandRunner.runInNewSession(
+                this, TermuxVncCommands.buildStopGuiCommand(this), getString(R.string.vnc_stop_gui_title)));
+        }
+
+        if (statusButton != null) {
+            statusButton.setOnClickListener(v -> TermuxCommandRunner.runInNewSession(
+                this, TermuxVncCommands.buildStatusCommand(this), getString(R.string.vnc_status_title)));
+        }
+
+        if (openSettingsButton != null) {
+            openSettingsButton.setOnClickListener(v -> {
+                if (mMainTabLayout != null) {
+                    TabLayout.Tab tab = mMainTabLayout.getTabAt(2);
+                    if (tab != null) mMainTabLayout.selectTab(tab);
+                }
+            });
+        }
+    }
+
+    private void loadVncUrl() {
+        if (mVncUrlInput == null || mVncWebView == null) return;
+
+        String url = mVncUrlInput.getText().toString().trim();
+        if (TextUtils.isEmpty(url)) {
+            Logger.showToast(this, getString(R.string.msg_vnc_url_empty), true);
+            return;
+        }
+
+        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            url = "http://" + url;
+            mVncUrlInput.setText(url);
+        }
+
+        mVncWebView.loadUrl(url);
+    }
+
+    private void updateMainTabSelection(int selectedIndex) {
+        boolean showTerminal = selectedIndex == 0;
+        boolean showVnc = selectedIndex == 1;
+        boolean showSettings = selectedIndex == 2;
+        boolean showSessions = selectedIndex == 3;
+
+        if (mTerminalContainerView != null) {
+            mTerminalContainerView.setVisibility(showTerminal ? View.VISIBLE : View.GONE);
+        }
+
+        if (mVncContainerView != null) {
+            mVncContainerView.setVisibility(showVnc ? View.VISIBLE : View.GONE);
+        }
+
+        if (mSessionsContainerView != null) {
+            mSessionsContainerView.setVisibility(showSessions ? View.VISIBLE : View.GONE);
+        }
+
+        if (mSettingsContainerView != null) {
+            mSettingsContainerView.setVisibility(showSettings ? View.VISIBLE : View.GONE);
+        }
+
+        final ViewPager terminalToolbarViewPager = getTerminalToolbarViewPager();
+        if (terminalToolbarViewPager != null) {
+            if (showTerminal && mPreferences.shouldShowTerminalToolbar()) {
+                terminalToolbarViewPager.setVisibility(View.VISIBLE);
+            } else {
+                terminalToolbarViewPager.setVisibility(View.GONE);
+            }
+        }
+
+        if (showTerminal) {
+            if (mTerminalView != null) mTerminalView.requestFocus();
+        } else if (showVnc) {
+            if (mVncWebView != null) mVncWebView.requestFocus();
+            if (TermuxVncPreferences.isAutoConnect(this)) {
+                loadVncUrl();
+            }
+        } else if (showSettings) {
+            if (mSettingsContainerView != null) mSettingsContainerView.requestFocus();
+        } else if (showSessions) {
+            View list = findViewById(R.id.terminal_sessions_list_tab);
+            if (list != null) list.requestFocus();
+        }
+    }
+
+    private void setupSettingsView() {
+        if (getSupportFragmentManager().findFragmentById(R.id.settings_container) == null) {
+            getSupportFragmentManager()
+                .beginTransaction()
+                .replace(R.id.settings_container, new SettingsActivity.RootPreferencesFragment())
+                .commit();
+        }
     }
 
     private void setTerminalToolbarHeight() {
@@ -566,7 +856,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void setSettingsButtonView() {
         ImageButton settingsButton = findViewById(R.id.settings_button);
         settingsButton.setOnClickListener(v -> {
-            ActivityUtils.startActivity(this, new Intent(this, SettingsActivity.class));
+            if (mMainTabLayout != null) {
+                TabLayout.Tab tab = mMainTabLayout.getTabAt(2);
+                if (tab != null) mMainTabLayout.selectTab(tab);
+            } else {
+                ActivityUtils.startActivity(this, new Intent(this, SettingsActivity.class));
+            }
         });
     }
 
@@ -856,7 +1151,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
 
     public void termuxSessionListNotifyUpdated() {
-        mTermuxSessionListViewController.notifyDataSetChanged();
+        if (mTermuxSessionListViewController != null) {
+            mTermuxSessionListViewController.refreshSessions();
+        }
+    }
+
+    public void runCommandInNewSession(String command, String label) {
+        TermuxCommandRunner.runInNewSession(this, command, label);
     }
 
     public boolean isVisible() {

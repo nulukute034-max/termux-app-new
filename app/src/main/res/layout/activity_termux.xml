@@ -20,18 +20,70 @@
             android:id="@+id/drawer_layout"
             android:layout_width="match_parent"
             android:layout_alignParentTop="true"
-            android:layout_above="@+id/terminal_toolbar_view_pager"
             android:layout_height="match_parent">
 
-            <com.termux.view.TerminalView
-                android:id="@+id/terminal_view"
+            <RelativeLayout
+                android:id="@+id/activity_termux_content_container"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:defaultFocusHighlightEnabled="false"
-                android:focusableInTouchMode="true"
-                android:scrollbarThumbVertical="@drawable/terminal_scroll_shape"
-                android:scrollbars="vertical"
-                tools:ignore="UnusedAttribute" />
+                android:layout_height="match_parent">
+
+                <com.google.android.material.tabs.TabLayout
+                    android:id="@+id/main_tab_layout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_alignParentTop="true"
+                    android:background="@color/black"
+                    app:tabIndicatorColor="@color/white"
+                    app:tabSelectedTextColor="@color/white"
+                    app:tabTextColor="@color/terminal_foreground" />
+
+                <com.termux.view.TerminalView
+                    android:id="@+id/terminal_view"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_below="@id/main_tab_layout"
+                    android:layout_above="@+id/terminal_toolbar_view_pager"
+                    android:defaultFocusHighlightEnabled="false"
+                    android:focusableInTouchMode="true"
+                    android:scrollbarThumbVertical="@drawable/terminal_scroll_shape"
+                    android:scrollbars="vertical"
+                    tools:ignore="UnusedAttribute" />
+
+                <include
+                    android:id="@+id/vnc_container"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_below="@id/main_tab_layout"
+                    android:layout_above="@+id/terminal_toolbar_view_pager"
+                    android:visibility="gone"
+                    layout="@layout/view_termux_vnc_tab" />
+
+                <include
+                    android:id="@+id/sessions_container"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_below="@id/main_tab_layout"
+                    android:layout_above="@+id/terminal_toolbar_view_pager"
+                    android:visibility="gone"
+                    layout="@layout/view_termux_sessions_tab" />
+
+                <FrameLayout
+                    android:id="@+id/settings_container"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_below="@id/main_tab_layout"
+                    android:layout_above="@+id/terminal_toolbar_view_pager"
+                    android:visibility="gone" />
+
+                <androidx.viewpager.widget.ViewPager
+                    android:id="@+id/terminal_toolbar_view_pager"
+                    android:visibility="gone"
+                    android:layout_width="match_parent"
+                    android:layout_height="37.5dp"
+                    android:background="@color/black"
+                    android:layout_alignParentBottom="true" />
+
+            </RelativeLayout>
 
             <LinearLayout
                 android:id="@+id/left_drawer"
@@ -93,14 +145,6 @@
             </LinearLayout>
 
         </androidx.drawerlayout.widget.DrawerLayout>
-
-        <androidx.viewpager.widget.ViewPager
-            android:id="@+id/terminal_toolbar_view_pager"
-            android:visibility="gone"
-            android:layout_width="match_parent"
-            android:layout_height="37.5dp"
-            android:background="@color/black"
-            android:layout_alignParentBottom="true" />
 
     </RelativeLayout>
 

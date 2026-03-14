@@ -1,0 +1,134 @@
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <PreferenceCategory app:title="@string/vnc_category_connection">
+        <SwitchPreferenceCompat
+            app:key="vnc_use_custom_url"
+            app:title="@string/vnc_use_custom_url_title"
+            app:summary="@string/vnc_use_custom_url_summary"
+            app:defaultValue="false" />
+
+        <EditTextPreference
+            app:key="vnc_custom_url"
+            app:title="@string/vnc_custom_url_title"
+            app:summary="@string/vnc_custom_url_summary"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            app:key="vnc_host"
+            app:title="@string/vnc_host_title"
+            app:summary="@string/vnc_host_summary"
+            app:defaultValue="127.0.0.1"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            app:key="vnc_http_port"
+            app:title="@string/vnc_http_port_title"
+            app:summary="@string/vnc_http_port_summary"
+            app:defaultValue="6080"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            app:key="vnc_path"
+            app:title="@string/vnc_path_title"
+            app:summary="@string/vnc_path_summary"
+            app:defaultValue="/"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            app:key="vnc_auto_connect"
+            app:title="@string/vnc_auto_connect_title"
+            app:summary="@string/vnc_auto_connect_summary"
+            app:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            app:key="vnc_auto_start_gui"
+            app:title="@string/vnc_auto_start_gui_title"
+            app:summary="@string/vnc_auto_start_gui_summary"
+            app:defaultValue="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="@string/vnc_category_server">
+        <EditTextPreference
+            app:key="vnc_display"
+            app:title="@string/vnc_display_title"
+            app:summary="@string/vnc_display_summary"
+            app:defaultValue="1"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            app:key="vnc_port"
+            app:title="@string/vnc_port_title"
+            app:summary="@string/vnc_port_summary"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            app:key="vnc_geometry"
+            app:title="@string/vnc_geometry_title"
+            app:summary="@string/vnc_geometry_summary"
+            app:defaultValue="1280x720"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            app:key="vnc_localhost_only"
+            app:title="@string/vnc_localhost_only_title"
+            app:summary="@string/vnc_localhost_only_summary"
+            app:defaultValue="true" />
+
+        <ListPreference
+            app:key="vnc_desktop_env"
+            app:title="@string/vnc_desktop_env_title"
+            app:summary="@string/vnc_desktop_env_summary"
+            app:entries="@array/vnc_desktop_env_entries"
+            app:entryValues="@array/vnc_desktop_env_values"
+            app:defaultValue="xfce4" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="@string/vnc_category_actions">
+        <EditTextPreference
+            app:key="vnc_password"
+            app:title="@string/vnc_password_title"
+            app:summary="@string/vnc_password_summary"
+            app:useSimpleSummaryProvider="true" />
+
+        <Preference
+            app:key="vnc_set_password"
+            app:title="@string/vnc_set_password_title"
+            app:summary="@string/vnc_set_password_summary" />
+
+        <Preference
+            app:key="vnc_status"
+            app:title="@string/vnc_status_title"
+            app:summary="@string/vnc_status_summary" />
+
+        <Preference
+            app:key="vnc_install_desktop"
+            app:title="@string/vnc_install_desktop_title"
+            app:summary="@string/vnc_install_desktop_summary" />
+
+        <Preference
+            app:key="vnc_start_gui"
+            app:title="@string/vnc_start_gui_title"
+            app:summary="@string/vnc_start_gui_summary" />
+
+        <Preference
+            app:key="vnc_stop_gui"
+            app:title="@string/vnc_stop_gui_title"
+            app:summary="@string/vnc_stop_gui_summary" />
+
+        <Preference
+            app:key="vnc_enable_autostart"
+            app:title="@string/vnc_enable_autostart_title"
+            app:summary="@string/vnc_enable_autostart_summary" />
+
+        <Preference
+            app:key="vnc_disable_autostart"
+            app:title="@string/vnc_disable_autostart_title"
+            app:summary="@string/vnc_disable_autostart_summary" />
+
+        <Preference
+            app:key="vnc_open_tab"
+            app:title="@string/vnc_open_tab_title"
+            app:summary="@string/vnc_open_tab_summary" />
+    </PreferenceCategory>
+
+</PreferenceScreen>
